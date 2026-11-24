@@ -1,0 +1,5 @@
+sounddevice>=0.5,<1
+faster-whisper>=1.1,<2
+# Faster-Whisper 1.2.1 still passes metadata_errors to av.open; PyAV 19 removed it.
+av>=11,<19
+silero-vad>=6,<7
