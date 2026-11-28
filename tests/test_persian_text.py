@@ -28,6 +28,12 @@ class PersianTextTests(unittest.TestCase):
     def test_regular_number_is_cardinal(self) -> None:
         self.assertEqual(normalize_for_speech("۳ بیمار"), "سه بیمار")
 
+    def test_tiny_ava_can_preserve_short_vowel_diacritics(self) -> None:
+        self.assertEqual(
+            normalize_for_speech("کِرِم", preserve_diacritics=True),
+            "کِرِم",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

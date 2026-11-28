@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import sys
 from typing import Any
+import warnings
 import wave
 
 from .audio_utils import inspect_wav
@@ -68,7 +69,13 @@ def detect_speech(
         from silero_vad import get_speech_timestamps, load_silero_vad
     except ImportError as exc:
         raise RuntimeError("Missing dependency. Run: python -m pip install silero-vad") from exc
-    model = load_silero_vad()
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message=r"`torch\.jit\.load` is deprecated.*",
+            category=FutureWarning,
+        )
+        model = load_silero_vad()
     waveform = _load_waveform(info.path)
     timestamps: list[dict[str, Any]] = get_speech_timestamps(
         waveform,

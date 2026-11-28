@@ -7,7 +7,9 @@ import json
 from pathlib import Path
 import sys
 
-from .tts import DEFAULT_CACHE, DEFAULT_MODEL, PiperTTS
+from typing import Any
+
+from .tiny_ava import DEFAULT_CACHE, TinyAvaSettings, TinyAvaTTS
 
 
 COMMON_PROMPTS = {
@@ -24,7 +26,7 @@ COMMON_PROMPTS = {
 }
 
 
-def cache_common_prompts(engine: PiperTTS, cache_dir: Path = DEFAULT_CACHE) -> Path:
+def cache_common_prompts(engine: Any, cache_dir: Path = DEFAULT_CACHE) -> Path:
     cache_dir.mkdir(parents=True, exist_ok=True)
     manifest: dict[str, dict[str, str]] = {}
     for prompt_id, text in COMMON_PROMPTS.items():
@@ -43,13 +45,16 @@ def cache_common_prompts(engine: PiperTTS, cache_dir: Path = DEFAULT_CACHE) -> P
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
+    parser.add_argument("--voice", choices=("mana", "parisa"), default="mana")
     args = parser.parse_args()
     try:
         cache_dir = args.cache_dir.expanduser().resolve()
         manifest = cache_common_prompts(
-            PiperTTS(args.model, cache_dir=cache_dir),
+            TinyAvaTTS(
+                cache_dir=cache_dir,
+                settings=TinyAvaSettings(voice=args.voice),
+            ),
             cache_dir,
         )
     except (FileNotFoundError, RuntimeError, ValueError) as exc:

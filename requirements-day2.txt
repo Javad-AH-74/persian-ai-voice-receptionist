@@ -1,2 +1,2 @@
 -r requirements-day1.txt
-piper-tts>=1.8,<2
+transformers>=4.46,<6

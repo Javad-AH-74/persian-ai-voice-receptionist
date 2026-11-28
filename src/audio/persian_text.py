@@ -95,10 +95,14 @@ def _speak_decimal(match: re.Match[str]) -> str:
     return f"{integer_to_persian(int(whole))} ممیز {digits_to_persian_words(fraction)}"
 
 
-def normalize_for_speech(text: str) -> str:
-    """Return clean Persian text whose numbers can be pronounced by Piper."""
+def normalize_for_speech(text: str, *, preserve_diacritics: bool = False) -> str:
+    """Return clean Persian text whose numbers can be pronounced by a TTS engine."""
     normalized = unicodedata.normalize("NFKC", text).translate(_CHAR_TRANSLATION)
-    normalized = _DIACRITICS.sub("", normalized).replace("ـ", "")
+    if preserve_diacritics:
+        normalized = re.sub(r"[\u064b-\u064d\u0652-\u065f\u0670\u06d6-\u06ed]", "", normalized)
+    else:
+        normalized = _DIACRITICS.sub("", normalized)
+    normalized = normalized.replace("ـ", "")
     normalized = normalized.translate(_DIGIT_TRANSLATION)
     normalized = re.sub(
         r"(?<!\d)(?:(?:\+98|0098|98|0)[\s-]?)?9(?:[\s-]?\d){9}(?!\d)",

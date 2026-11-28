@@ -1,4 +1,4 @@
-"""Synthesize normalized Persian speech locally with Piper."""
+"""Synthesize normalized Persian speech locally with tiny-ava or Piper."""
 
 from __future__ import annotations
 
@@ -15,6 +15,12 @@ import wave
 from .audio_utils import next_numbered_path
 from .persian_text import normalize_for_speech
 from .player import play_wav
+from .tiny_ava import (
+    ATTRIBUTION as TINY_AVA_ATTRIBUTION,
+    TinyAvaSettings,
+    TinyAvaTTS,
+    download_tiny_ava_models,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -153,7 +159,11 @@ class PiperTTS:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("text", help="Persian text to synthesize.")
+    parser.add_argument("text", nargs="?", help="Persian text to synthesize.")
+    parser.add_argument("--backend", choices=("tiny-ava", "piper"), default="tiny-ava")
+    parser.add_argument("--download-models", action="store_true")
+    parser.add_argument("--voice", choices=("mana", "parisa"), default="mana")
+    parser.add_argument("--speed", type=float, default=1.0)
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--cache", action="store_true", help="Cache this audio. Do not use for patient data.")
@@ -161,14 +171,30 @@ def main() -> int:
     parser.add_argument("--length-scale", type=float, default=1.0)
     args = parser.parse_args()
     try:
-        engine = PiperTTS(args.model, settings=TTSSettings(length_scale=args.length_scale))
+        if args.download_models:
+            model, g2p = download_tiny_ava_models()
+            print(f"tiny-ava ready: {model}\nPersian G2P ready: {g2p}")
+            return 0
+        if not args.text:
+            parser.error("text is required unless --download-models is used")
+        if args.backend == "tiny-ava":
+            engine = TinyAvaTTS(
+                settings=TinyAvaSettings(voice=args.voice, speed=args.speed)
+            )
+        else:
+            engine = PiperTTS(args.model, settings=TTSSettings(length_scale=args.length_scale))
         output = engine.synthesize(args.text, output=args.output, cache=args.cache)
         print(f"Saved Persian speech to {output}")
+        if args.backend == "tiny-ava":
+            print(TINY_AVA_ATTRIBUTION)
         if args.play:
             play_wav(output)
     except (FileExistsError, FileNotFoundError, RuntimeError, ValueError) as exc:
         print(f"TTS failed: {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("\nTTS operation cancelled. Partial downloads were kept.", file=sys.stderr)
+        return 130
     return 0
 
 

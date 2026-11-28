@@ -31,7 +31,7 @@ def main() -> int:
         wav = args.file.expanduser().resolve() if args.file else record_audio(
             args.output, args.duration, args.sample_rate, device
         )
-        print(f"Audio: {wav}")
+        print(f"Audio: {wav}", flush=True)
         if args.play:
             play_wav(wav)
         if not args.skip_vad:
@@ -39,7 +39,7 @@ def main() -> int:
             if not segments:
                 raise ValueError("No speech detected; transcription was skipped.")
             spoken = sum(segment.duration_seconds for segment in segments)
-            print(f"Speech: {len(segments)} segment(s), {spoken:.2f}s total")
+            print(f"Speech: {len(segments)} segment(s), {spoken:.2f}s total", flush=True)
         result = transcribe_persian(wav, model_name=args.model, compute_type=args.compute_type)
         transcript = save_transcription(result, transcript_path_for(wav))
         print(f"Persian transcript: {result.text}")
@@ -47,6 +47,9 @@ def main() -> int:
     except (FileExistsError, FileNotFoundError, RuntimeError, ValueError) as exc:
         print(f"Day 1 pipeline failed: {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("\nDay 1 pipeline cancelled.", file=sys.stderr)
+        return 130
     return 0
 
 

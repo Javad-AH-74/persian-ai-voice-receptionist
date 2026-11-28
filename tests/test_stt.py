@@ -4,10 +4,39 @@ import unittest
 from unittest.mock import patch
 import wave
 
-from src.audio.stt import Transcription, save_transcription, transcribe_persian
+from src.audio.stt import (
+    ModelNotCachedError,
+    Transcription,
+    main,
+    resolve_model_path,
+    save_transcription,
+    transcribe_persian,
+)
 
 
 class SttTests(unittest.TestCase):
+    def test_resolve_prefers_complete_project_model(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / "faster-whisper-medium"
+            model.mkdir()
+            (model / "config.json").write_text("{}", encoding="utf-8")
+            (model / "model.bin").write_bytes(b"model")
+            self.assertEqual(resolve_model_path("medium", model_root=root), model.resolve())
+
+    def test_uncached_model_does_not_start_automatic_download(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "sys.modules", {"faster_whisper": None, "faster_whisper.utils": None}
+        ):
+            with self.assertRaisesRegex(ModelNotCachedError, "--download-model medium"):
+                resolve_model_path("medium", model_root=directory)
+
+    def test_download_interrupt_exits_cleanly(self) -> None:
+        with patch("src.audio.stt.download_stt_model", side_effect=KeyboardInterrupt), patch(
+            "sys.argv", ["stt", "--download-model", "medium"]
+        ):
+            self.assertEqual(main(), 130)
+
     def test_transcription_forces_persian_and_vad(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             wav = Path(directory) / "sample.wav"

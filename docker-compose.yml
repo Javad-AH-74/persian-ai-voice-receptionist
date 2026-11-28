@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: voice_receptionist
+      POSTGRES_USER: receptionist
+      POSTGRES_PASSWORD: receptionist
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U receptionist -d voice_receptionist"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - receptionist_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  receptionist_postgres_data:

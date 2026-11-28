@@ -45,6 +45,20 @@ python -m src.audio.local_pipeline --file data/recorde001.wav --model medium
 
 `small` is the default starting point. Compare it with `base` on the target Mac and real 8 kHz/16 kHz Persian call audio before selecting the production model.
 
+Models are downloaded explicitly so a large download never looks like a frozen transcription. Download a model once, with visible progress:
+
+```bash
+python -m src.audio.stt --download-model medium
+```
+
+The files are saved under `models/stt/`. An interrupted download keeps its partial files; run the same command again to resume. After it finishes:
+
+The downloader uses Hugging Face's standard HTTP transport because the Xet/CDN transport produced repeated DNS failures on the target Mac.
+
+```bash
+python -m src.audio.local_pipeline --file data/recorde005.wav --model medium
+```
+
 ## Run individual stages
 
 ```bash
