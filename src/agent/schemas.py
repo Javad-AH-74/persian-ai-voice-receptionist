@@ -12,18 +12,13 @@ class Intent(str, Enum):
     BOOK_APPOINTMENT = "book_appointment"
     CANCEL_APPOINTMENT = "cancel_appointment"
     RESCHEDULE_APPOINTMENT = "reschedule_appointment"
-    CLINIC_INFORMATION = "clinic_information"
-    MEDICAL_QUESTION = "medical_question"
-    EMERGENCY = "emergency"
-    HUMAN_TRANSFER = "human_transfer"
-    OTHER = "other"
 
 
 @dataclass(frozen=True)
 class AgentAnalysis:
     """One strictly validated interpretation of a Persian patient turn."""
 
-    intent: Intent
+    intent: Intent | None
     patient_name: str | None
     phone_number: str | None
     requested_date: str | None
@@ -46,7 +41,12 @@ class AgentAnalysis:
                 "confidence", "assistant_reply",
             ],
             "properties": {
-                "intent": {"type": "string", "enum": [item.value for item in Intent]},
+                "intent": {
+                    "anyOf": [
+                        {"type": "string", "enum": [item.value for item in Intent]},
+                        {"type": "null"},
+                    ]
+                },
                 "patient_name": nullable_string,
                 "phone_number": nullable_string,
                 "requested_date": nullable_string,
@@ -67,10 +67,13 @@ class AgentAnalysis:
             missing = sorted(expected - keys)
             extra = sorted(keys - expected)
             raise ValueError(f"Invalid structured output keys; missing={missing}, extra={extra}")
-        try:
-            intent = Intent(payload["intent"])
-        except (TypeError, ValueError) as exc:
-            raise ValueError(f"Unsupported intent: {payload.get('intent')!r}") from exc
+        if payload["intent"] is None:
+            intent = None
+        else:
+            try:
+                intent = Intent(payload["intent"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Unsupported intent: {payload.get('intent')!r}") from exc
         for key in ("patient_name", "phone_number", "requested_date", "requested_time"):
             if payload[key] is not None and not isinstance(payload[key], str):
                 raise ValueError(f"{key} must be a string or null.")
@@ -113,7 +116,7 @@ class AgentAnalysis:
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
-        payload["intent"] = self.intent.value
+        payload["intent"] = self.intent.value if self.intent is not None else None
         return payload
 
     def to_json(self) -> str:

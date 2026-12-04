@@ -10,3 +10,6 @@ __pycache__/
 models/
 assets/cached_audio/*.wav
 assets/cached_audio/manifest.json
+
+# Generated investor materials
+Invester/

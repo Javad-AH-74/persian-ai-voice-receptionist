@@ -112,18 +112,17 @@ def rule_based_analysis(text: str) -> AgentAnalysis:
     normalized = text.translate(PERSIAN_DIGITS)
     phone = extract_phone(text)
     urgent = any(word in text for word in EMERGENCY_WORDS)
+    human_request = any(word in text for word in ("اپراتور", "منشی", "انسان"))
     if urgent:
-        intent = Intent.EMERGENCY
+        intent = None
     elif any(word in text for word in ("لغو", "کنسل")):
         intent = Intent.CANCEL_APPOINTMENT
     elif any(word in text for word in ("جابجا", "جابه‌جا", "تغییر نوبت")):
         intent = Intent.RESCHEDULE_APPOINTMENT
-    elif any(word in text for word in ("اپراتور", "منشی", "انسان")):
-        intent = Intent.HUMAN_TRANSFER
     elif any(word in text for word in ("نوبت", "وقت", "ویزیت")):
         intent = Intent.BOOK_APPOINTMENT
     else:
-        intent = Intent.OTHER
+        intent = None
     confirmation: bool | None = None
     if re.search(r"(?:^|\s)(?:بله|آره|تأیید|تایید)(?:\s|[.!؟?]|$)", text):
         confirmation = True
@@ -132,7 +131,7 @@ def rule_based_analysis(text: str) -> AgentAnalysis:
     name = extract_name(text)
     if urgent:
         reply = "اگر وضعیت خطرناک یا فوری است، همین حالا با اورژانس ۱۱۵ تماس بگیرید. برای ارتباط با مسئول مطب هم منتظر بمانید."
-    elif intent is Intent.HUMAN_TRANSFER:
+    elif human_request:
         reply = "حتماً، درخواست ارتباط با منشی ثبت شد. لطفاً منتظر بمانید."
     elif intent is Intent.BOOK_APPOINTMENT and not name:
         reply = "حتماً. لطفاً نام و نام خانوادگی‌تون رو بفرمایید."
@@ -149,7 +148,7 @@ def rule_based_analysis(text: str) -> AgentAnalysis:
         requested_date=None,
         requested_time=None,
         confirmation=confirmation,
-        needs_human=urgent or intent is Intent.HUMAN_TRANSFER,
+        needs_human=urgent or human_request,
         urgent=urgent,
         confidence=0.95 if urgent or phone else 0.65,
         assistant_reply=reply,
@@ -163,7 +162,7 @@ def apply_safety_overrides(text: str, analysis: AgentAnalysis) -> AgentAnalysis:
     payload["phone_number"] = phone
     if urgent:
         payload.update({
-            "intent": Intent.EMERGENCY.value,
+            "intent": None,
             "urgent": True,
             "needs_human": True,
             "assistant_reply": (
@@ -203,7 +202,8 @@ def _emit_turn(turn: AgentTurn, *, as_json: bool, speak: bool) -> None:
         print(json.dumps(turn.to_dict(), ensure_ascii=False, indent=2))
     else:
         print(f"Assistant: {turn.analysis.assistant_reply}")
-        print(f"Intent: {turn.analysis.intent.value} | Backend: {turn.backend}")
+        intent = turn.analysis.intent.value if turn.analysis.intent is not None else "null"
+        print(f"Intent: {intent} | Backend: {turn.backend}")
     if speak:
         from src.audio.tiny_ava import TinyAvaTTS
 

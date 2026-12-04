@@ -1,0 +1,391 @@
+INVESTOR BUILD REPORT | DECEMBER 2026
+
+
+
+Persian AI Voice
+Receptionist
+From local Persian speech to safe, transactional appointment booking - with a
+focused path to production telephony and clinical pilot.
+
+
+
+
+                  4                          35                       LOCAL
+      implementation days completed   automated tests passing   speech + LLM inference by default
+
+
+
+
+Investment thesis
+
+A privacy-forward, Persian-first receptionist can reduce missed calls and
+administrative load while keeping booking decisions deterministic, auditable,
+and under clinic control.
+PERSIAN AI VOICE RECEPTIONIST                                                                                        INVESTOR BUILD REPORT
+
+
+
+
+ Executive snapshot
+ What exists today, what remains, and why the architecture is investable.
+
+
+    BUILT                                           VALIDATED                                      TO PROVE
+
+    Local recording, VAD, Persian STT,              35 unit tests pass. Structured output,         Real call latency, native-speaker
+    Persian TTS, structured intent                  phone normalization, emergency                 quality, production database
+    extraction, safety overrides,                   override, caching, slot validation, and        integration, telephony reliability,
+    PostgreSQL patients/slots, and atomic           booking confirmation are covered.              security controls, and pilot ROI.
+    booking.
+
+
+
+
+ Product flow
+   1                         2                              3                            4                           5
+   LISTEN                    UNDERSTAND                     DECIDE                       ACT                         RESPOND
+   16 kHz audio + VAD        Persian STT + intent           rules + live availability    confirmed atomic booking    Persian local TTS
+
+
+
+
+ Evidence-led status
+   AREA                  CURRENT EVIDENCE                                               INVESTOR INTERPRETATION
+
+
+   Core software         Implementation spans audio, agent, tools, database,            A working technical foundation, not a slide-only
+                         and calendar modules.                                          concept.
+
+
+   Quality               35 tests pass; 1 live PostgreSQL test skipped without          Good unit confidence; production proof still requires
+                         TEST_DATABASE_URL.                                             integrated environments.
+
+
+   Privacy               Faster-Whisper, tiny-ava, and Ollama run locally by            Lower data exposure and controllable inference
+                         default.                                                       cost.
+
+
+   Safety                Emergency override, no diagnosis, no invented slots,           Safety boundaries are implemented as product
+                         explicit confirmation before writes.                           behavior, not only prompt text.
+
+
+
+ Status note: 'Completed' means the repository contains the feature and automated tests pass. It does not mean production or clinical
+ validation is finished.
+
+
+
+
+Prepared 2 December 2026 | Evidence: repository, implementation notes, tests                                                                2/8
+PERSIAN AI VOICE RECEPTIONIST                                                                             INVESTOR BUILD REPORT
+
+
+
+
+ DAY 1 | COMPLETED
+
+
+ Hear Persian reliably
+ A fully local input pipeline turns microphone or WAV audio into Persian text without a cloud
+ dependency.
+
+
+    What was delivered                                                             Models used
+    ● Microphone recording and non-destructive WAV storage.                        ● Silero VAD - speech boundary detection.
+
+    ● 16 kHz mono validation, playback, and voice-activity detection.              ● Faster-Whisper - default small;
+                                                                                   base/medium candidates for quality
+    ● Persian transcription with explicit model downloads and resumable local
+                                                                                   benchmarking.
+    caching.
+
+    ● Model comparison path for base, small, and medium on target call audio.
+                                                                                   Technologies
+                                                                                   ● Python 3.10-3.13
+
+                                                                                   ● sounddevice + WAV PCM
+
+                                                                                   ● faster-whisper / CTranslate2
+
+                                                                                   ● Silero VAD
+
+                                                                                   ● Hugging Face model cache
+
+
+
+
+   EDUCATIONAL GOAL                            EVIDENCE / OUTPUT                        EXIT GATE
+
+
+   Learn the latency-accuracy trade-off in     Recorder, player, VAD, STT, local        Native-speaker review on real 8/16 kHz
+   Persian speech recognition and why call     pipeline, and automated tests are        calls; select production Whisper size and
+   audio needs its own benchmark.              present.                                 document word-error rate.
+
+
+
+
+Prepared 2 December 2026 | Evidence: repository, implementation notes, tests                                                    3/8
+PERSIAN AI VOICE RECEPTIONIST                                                                            INVESTOR BUILD REPORT
+
+
+
+
+ DAY 2 | COMPLETED
+
+
+ Speak Persian naturally
+ Local text-to-speech returns normalized Persian audio and caches common receptionist prompts for
+ lower latency.
+
+
+    What was delivered                                                             Models used
+    ● Persian text, dates, times, phone numbers, and digits are normalized         ● tiny-ava v2 ONNX - primary Persian TTS.
+    before speech.
+                                                                                   ● persian-g2p-tiny - grapheme-to-phoneme
+    ● 24 kHz mono synthesis with Mana as the default voice and Parisa as an        frontend.
+    option.
+                                                                                   ● Piper fa_IR-amir-medium - optional
+    ● Reusable prompts can be pre-generated; patient-specific audio is not         fallback/comparison.
+    cached by default.
+
+    ● Model checksum verification and third-party attribution requirements are
+    documented.
+                                                                                   Technologies
+                                                                                   ● ONNX Runtime
+
+                                                                                   ● Transformers T5 frontend
+
+                                                                                   ● WAV playback and prompt cache
+
+                                                                                   ● SHA-256 integrity check
+
+                                                                                   ● CC BY 4.0 attribution
+
+
+
+
+   EDUCATIONAL GOAL                           EVIDENCE / OUTPUT                         EXIT GATE
+
+
+   Learn how text normalization, phonemes,    TTS engine, Persian normalization,        Run native-listener MOS evaluation;
+   prosody, and caching affect perceived      prompt caching, sample audio path, and    approve pronunciation for names, dates,
+   voice quality and response time.           related tests are present.                times, and phone numbers.
+
+
+
+
+Prepared 2 December 2026 | Evidence: repository, implementation notes, tests                                                   4/8
+PERSIAN AI VOICE RECEPTIONIST                                                                             INVESTOR BUILD REPORT
+
+
+
+
+ DAY 3 | COMPLETED
+
+
+ Understand intent safely
+ A local language-model agent extracts structured intent and patient details while deterministic rules
+ enforce safety boundaries.
+
+
+    What was delivered                                                             Models used
+    ● Strict JSON schema for booking, cancellation, rescheduling, transfer,        ● Qwen 2.5 3B via Ollama - recommended
+    emergency, and other intents.                                                  local LLM.
+
+    ● Patient name and Iranian mobile extraction with conservative fallback        ● Qwen 2.5 7B / compatible local models -
+    rules.                                                                         configurable alternatives.
+
+    ● End-to-end WAV path: STT to structured analysis to safe response to TTS.     ● Faster-Whisper medium + tiny-ava -
+                                                                                   voice-path components.
+    ● Programmatic emergency override; no diagnosis, invented availability, or
+    autonomous booking.
+
+                                                                                   Technologies
+                                                                                   ● Ollama local HTTP API
+
+                                                                                   ● JSON Schema validation
+
+                                                                                   ● Python rules fallback
+
+                                                                                   ● In-process conversation state
+
+                                                                                   ● Persian safety prompts
+
+
+
+
+   EDUCATIONAL GOAL                            EVIDENCE / OUTPUT                        EXIT GATE
+
+
+   Learn why LLMs should interpret             Structured-agent, Ollama client,         Build a labeled Persian intent set;
+   language while deterministic code owns      schemas, fallback behavior, emergency    measure intent F1, field extraction
+   safety and transactional decisions.         override, and tests are present.         accuracy, hallucination rate, and
+                                                                                        response latency.
+
+
+
+
+Prepared 2 December 2026 | Evidence: repository, implementation notes, tests                                                   5/8
+PERSIAN AI VOICE RECEPTIONIST                                                                                   INVESTOR BUILD REPORT
+
+
+
+
+ DAY 4 | COMPLETED
+
+
+ Book without double-booking
+ Persistent patients, real availability, and atomic transactions move the product from conversation
+ demo to booking foundation.
+
+
+    What was delivered                                                                  Models used
+    ● PostgreSQL schema and migrations for patients, slots, and appointments.           ● No new ML model - this day deliberately
+                                                                                        shifts control from probabilistic inference to
+    ● Timezone-aware availability in Asia/Tehran; unique phone and slot
+                                                                                        deterministic data integrity.
+    constraints.
+
+    ● Explicit confirmation is required before any booking write.
+                                                                                        Technologies
+    ● Atomic conditional update plus a unique index protects against concurrent
+    double-booking.                                                                     ● PostgreSQL 17 Alpine
+
+                                                                                        ● psycopg 3
+
+                                                                                        ● Docker Compose
+
+                                                                                        ● SQL migrations and indexes
+
+                                                                                        ● Transactional repository + CLI tools
+
+
+
+
+   EDUCATIONAL GOAL                            EVIDENCE / OUTPUT                             EXIT GATE
+
+
+   Learn how database constraints,             Database layer and booking tools are          Run migration and concurrency
+   transactions, and idempotent migrations     implemented. Unit suite passes; live          integration tests against a configured
+   convert an AI suggestion into a             PostgreSQL test exists but was skipped        database; connect the agent's dialogue
+   trustworthy business action.                without TEST_DATABASE_URL.                    state to these tools.
+
+
+
+
+Prepared 2 December 2026 | Evidence: repository, implementation notes, tests                                                             6/8
+PERSIAN AI VOICE RECEPTIONIST                                                                                INVESTOR BUILD REPORT
+
+
+
+
+ Days 5-8: production path
+ The next four build days close the gap from a local foundation to a measurable clinic pilot.
+
+
+  DAY    OUTCOME             STATUS        WORK + TECHNOLOGY            MODELS                  EDUCATIONAL GOAL    EXIT GATE
+
+
+  5      Orchestrate the     PLANNED       Redis TTL state; dialogue    Existing models:        Learn stateful      Complete
+         call                              state machine; tool          Faster-Whisper +        orchestration and   booking,
+                                           wiring; recovery and         Qwen 2.5 + tiny-ava.    failure recovery.   cancellation, and
+                                           idempotency.                 No new model                                transfer flows
+                                                                        required.                                   end to end.
+
+
+  6      Connect real        PLANNED       SIP/telephony adapter;       Same core models;       Learn real-time     Test inbound
+         phones                            streaming audio;             benchmark streaming     media, jitter,      calls with p95
+                                           barge-in; DTMF fallback;     STT and TTS chunking    turn-taking, and    response latency
+                                           calendar/clinic adapter.     before adding models.   latency budgets.    and reliable
+                                                                                                                    human handoff.
+
+
+  7      Harden and          PLANNED       Encryption/secrets; audit    Model A/B: Whisper      Learn evaluation    Pass
+         measure                           logs; retention controls;    small vs medium;        design, privacy,    safety/red-team
+                                           observability; evaluation    Qwen 3B vs 7B; Mana     security, and       suite and publish
+                                           harness; load tests.         vs Parisa.              operational SLOs.   model-selection
+                                                                                                                    scorecard.
+
+
+  8      Run a clinic pilot PLANNED        Deployment; staff            Freeze the best         Learn               Pilot sign-off with
+                                           console; consent script;     evaluated model set;    human-in-the-loop   monitored calls,
+                                           fallback procedures; KPI     version prompts and     rollout and ROI     staff feedback,
+                                           dashboard; pilot training.   weights.                measurement.        and go/no-go
+                                                                                                                    review.
+
+
+
+ Recommended execution principle
+ Do not add model complexity until Days 6-7 benchmarks show a measurable
+ problem. The current differentiation is a controlled Persian workflow: local
+ inference, deterministic safety, and trustworthy booking.
+
+
+
+
+Prepared 2 December 2026 | Evidence: repository, implementation notes, tests                                                        7/8
+PERSIAN AI VOICE RECEPTIONIST                                                                                   INVESTOR BUILD REPORT
+
+
+
+
+ Future improvements & investment
+ milestones
+ A disciplined sequence turns technical progress into defensible product evidence.
+
+
+   HORIZON              PRIORITIES                                                                  VALUE CREATED
+
+
+   0-30 days            Finish orchestration; live PostgreSQL tests; real call benchmark;           Reproducible demo with quantified
+                        Persian intent and voice evaluation set; basic telemetry.                   quality and latency.
+
+
+   31-60 days           Telephony streaming; human handoff; clinic-calendar adapter; security       Pilot-ready system with operating
+                        review; operator console; load testing.                                     controls.
+
+
+   61-90 days           Supervised clinic pilot; analytics; failure review; prompt/model            Evidence of adoption, ROI, and
+                        versioning; onboarding playbook; pricing test.                              repeatable deployment.
+
+
+   Post-pilot           Multi-clinic tenancy; dialect adaptation; rescheduling/cancellation         Scalable product and deeper
+                        automation; retrieval for clinic FAQs; optional cloud fallback; capacity    workflow moat.
+                        forecasting.
+
+
+
+ Pilot scorecard
+   QUALITY                                      OPERATIONS                                     BUSINESS
+   Intent F1; slot/date extraction accuracy;    p50/p95 turn latency; call completion;         Calls handled; appointments booked;
+   native-speaker MOS; hallucinated             transfer rate; uptime; booking conflict        staff minutes saved; missed-call
+   availability = 0                             rate                                           recovery; cost per completed call
+
+
+
+
+ Key risks and mitigations
+   RISK                                                      MITIGATION
+
+   Persian accuracy varies by accent, line quality, and      Build a consented test set, benchmark by segment, confirm critical
+   names                                                     details, and retain human handoff.
+
+   Local inference may miss real-time latency targets        Profile each stage, cache prompts, stream audio, select model size by
+                                                             measured p95, and keep an optional controlled fallback.
+
+   Healthcare privacy and operational trust                  Minimize retention, encrypt secrets/data, audit access, define consent and
+                                                             deletion, and seek local legal/security review before production.
+
+
+
+ Investor takeaway
+ The project has crossed the first technical threshold: the core local AI
+ pipeline and safe booking primitives exist. The next investment milestone is
+ not another demo feature - it is an instrumented, secure, real-phone pilot
+ that proves quality, reliability, and staff-time savings.
+
+
+
+
+Prepared 2 December 2026 | Evidence: repository, implementation notes, tests                                                            8/8
+

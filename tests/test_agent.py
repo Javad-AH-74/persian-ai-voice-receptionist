@@ -22,6 +22,12 @@ class AgentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             AgentAnalysis.from_dict({"intent": "other"})
 
+    def test_only_three_appointment_intents_exist(self):
+        self.assertEqual(
+            {intent.value for intent in Intent},
+            {"book_appointment", "cancel_appointment", "reschedule_appointment"},
+        )
+
     def test_schema_round_trip_preserves_persian(self):
         analysis = rule_based_analysis("برای ویزیت نوبت می‌خوام")
         self.assertEqual(AgentAnalysis.from_json(analysis.to_json()), analysis)
@@ -48,7 +54,7 @@ class AgentTests(unittest.TestCase):
 
     def test_programmatic_emergency_override_beats_llm(self):
         wrong = AgentAnalysis(
-            intent=Intent.OTHER, patient_name=None, phone_number=None,
+            intent=None, patient_name=None, phone_number=None,
             requested_date=None, requested_time=None, confirmation=None,
             needs_human=False, urgent=False, confidence=0.9,
             assistant_reply="لطفاً بیشتر توضیح دهید.",
@@ -56,7 +62,7 @@ class AgentTests(unittest.TestCase):
         turn = PersianReceptionistAgent(FakeOllama(analysis=wrong)).handle(
             "درد قفسه سینه دارم و نفس نمی‌کشم"
         )
-        self.assertEqual(turn.analysis.intent, Intent.EMERGENCY)
+        self.assertIsNone(turn.analysis.intent)
         self.assertTrue(turn.analysis.urgent)
         self.assertTrue(turn.analysis.needs_human)
         self.assertIn("۱۱۵", turn.analysis.assistant_reply)

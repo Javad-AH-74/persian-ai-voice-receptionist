@@ -1,6 +1,6 @@
 # Day 3 — Local Persian LLM agent with Ollama
 
-Day 3 connects the audio pipeline to a local Ollama language model. It adds Persian intent detection, strict JSON structured output, patient-name and phone extraction, safe system prompts, a conversational terminal, WAV transcription input, and tiny-ava spoken responses.
+Day 3 connects the audio pipeline to a local Ollama language model. It detects only three appointment intents (`book_appointment`, `cancel_appointment`, and `reschedule_appointment`), adds strict JSON structured output, patient-name and phone extraction, safe system prompts, a conversational terminal, WAV transcription input, and tiny-ava spoken responses. Non-appointment requests use a `null` intent while retaining safety flags.
 
 No appointment is created on Day 3. Database availability and transactional booking are intentionally reserved for Days 4–5, so the model cannot invent or reserve slots.
 
