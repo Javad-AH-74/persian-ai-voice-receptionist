@@ -15,7 +15,7 @@ ollama serve
 Pull the recommended small multilingual model once:
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen2.5:7b
 ```
 
 The model name is configurable, so an existing DeepSeek or Qwen model can be used instead.
@@ -39,13 +39,13 @@ python -m src.agent.agent \
 Use another local model:
 
 ```bash
-python -m src.agent.agent "برای نوبت تماس گرفتم" --model qwen2.5:7b
+python -m src.agent.agent "برای نوبت تماس گرفتم" --model qwen2.5:3b
 ```
 
 Or configure it for the current terminal:
 
 ```bash
-export OLLAMA_MODEL="qwen2.5:3b"
+export OLLAMA_MODEL="qwen2.5:7b"
 export OLLAMA_HOST="http://127.0.0.1:11434"
 ```
 

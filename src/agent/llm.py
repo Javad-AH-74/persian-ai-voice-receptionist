@@ -19,7 +19,7 @@ class OllamaError(RuntimeError):
 
 @dataclass(frozen=True)
 class OllamaConfig:
-    model: str = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+    model: str = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
     host: str = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
     timeout_seconds: float = 90.0
 
