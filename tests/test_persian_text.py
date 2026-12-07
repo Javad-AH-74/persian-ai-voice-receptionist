@@ -20,13 +20,19 @@ class PersianTextTests(unittest.TestCase):
         text = "علي كريمي، ۱۴۰۵/۰۹/۰۷ ساعت ۱۶:۳۰، تلفن ۰۹۱۲۱۲۳۴۵۶۷"
         spoken = normalize_for_speech(text)
         self.assertIn("علی کریمی", spoken)
-        self.assertIn("تاریخ یک هزار و چهارصد و پنج", spoken)
+        self.assertIn("هفت آذر هزار و چهارصد و پنج", spoken)
         self.assertIn("ساعت شانزده و سی دقیقه", spoken)
         self.assertIn("صفر، نه، یک، دو", spoken)
         self.assertNotRegex(spoken, r"\d")
 
     def test_regular_number_is_cardinal(self) -> None:
         self.assertEqual(normalize_for_speech("۳ بیمار"), "سه بیمار")
+
+    def test_natural_jalali_slot_is_clear_for_speech(self) -> None:
+        self.assertEqual(
+            normalize_for_speech("۱۷ آذر ۱۴۰۵ از ساعت ۱۱:۰۰ تا ۱۳:۰۰"),
+            "هفده آذر هزار و چهارصد و پنج از ساعت یازده تا ساعت سیزده",
+        )
 
     def test_tiny_ava_can_preserve_short_vowel_diacritics(self) -> None:
         self.assertEqual(

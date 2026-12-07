@@ -1,2 +1,3 @@
 -r requirements-day3.txt
 psycopg[binary]>=3.2,<4
+jdatetime>=5,<6

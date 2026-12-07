@@ -18,6 +18,14 @@ _ONES = (
 _TENS = ("", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود")
 _HUNDREDS = ("", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد")
 _SCALES = ("", "هزار", "میلیون", "میلیارد", "تریلیون")
+_PERSIAN_MONTH_PATTERN = (
+    "فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|"
+    "مهر|آبان|آذر|دی|بهمن|اسفند"
+)
+_PERSIAN_MONTH_NAMES = (
+    "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+)
 
 
 def _under_thousand(number: int) -> str:
@@ -76,10 +84,22 @@ def _speak_phone(match: re.Match[str]) -> str:
 
 def _speak_date(match: re.Match[str]) -> str:
     year, month, day = (int(part) for part in match.groups())
+    if not 1 <= month <= 12:
+        return match.group(0)
     return (
-        f"تاریخ {integer_to_persian(year)}، ماه {integer_to_persian(month)}، "
-        f"روز {integer_to_persian(day)}"
+        f"{integer_to_persian(day)} {_PERSIAN_MONTH_NAMES[month - 1]} "
+        f"{_natural_year_words(year)}"
     )
+
+
+def _speak_natural_persian_date(match: re.Match[str]) -> str:
+    day, month, year = match.groups()
+    return f"{integer_to_persian(int(day))} {month} {_natural_year_words(int(year))}"
+
+
+def _natural_year_words(year: int) -> str:
+    words = integer_to_persian(year)
+    return words.removeprefix("یک ") if words.startswith("یک هزار") else words
 
 
 def _speak_time(match: re.Match[str]) -> str:
@@ -109,8 +129,17 @@ def normalize_for_speech(text: str, *, preserve_diacritics: bool = False) -> str
         _speak_phone,
         normalized,
     )
+    normalized = re.sub(
+        rf"(?<!\d)(\d{{1,2}})\s+({_PERSIAN_MONTH_PATTERN})\s+(\d{{3,4}})(?!\d)",
+        _speak_natural_persian_date,
+        normalized,
+    )
     normalized = re.sub(r"(?<!\d)(\d{3,4})[/-](\d{1,2})[/-](\d{1,2})(?!\d)", _speak_date, normalized)
-    normalized = re.sub(r"(?<!\d)([01]?\d|2[0-3])[:٫]([0-5]\d)(?!\d)", _speak_time, normalized)
+    normalized = re.sub(
+        r"(?<!\d)(?:ساعت\s*)?([01]?\d|2[0-3])[:٫]([0-5]\d)(?!\d)",
+        _speak_time,
+        normalized,
+    )
     normalized = re.sub(r"(?<!\d)(\d+)[.,](\d+)(?!\d)", _speak_decimal, normalized)
     normalized = re.sub(r"(?<!\d)\d+(?!\d)", lambda match: integer_to_persian(int(match.group(0))), normalized)
     normalized = re.sub(r"[ \t]+", " ", normalized)

@@ -39,12 +39,13 @@ class Appointment:
     status: str
     confirmed_at: datetime
     notes: str | None
+    cancelled_at: datetime | None = None
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> "Appointment":
         return cls(
             row["id"], row["patient_id"], row["slot_id"], row["status"],
-            row["confirmed_at"], row.get("notes"),
+            row["confirmed_at"], row.get("notes"), row.get("cancelled_at"),
         )
 
 

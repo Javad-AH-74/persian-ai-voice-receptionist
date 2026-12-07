@@ -20,6 +20,11 @@ EMERGENCY_WORDS = (
     "اورژانس", "درد قفسه سینه", "نفس نمی", "تنگی نفس", "بیهوش", "خونریزی شدید",
     "سکته", "خودکشی", "خطر جانی",
 )
+NON_NAME_WORDS = {
+    "نوبت", "وقت", "ویزیت", "میخواهم", "میخوام", "می‌خواهم", "می‌خوام",
+    "شماره", "تلفن", "موبایل", "بله", "خیر", "نه", "سلام", "لغو", "تغییر",
+}
+ARABIC_TO_PERSIAN = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک"})
 
 
 @dataclass(frozen=True)
@@ -104,6 +109,14 @@ def extract_name(text: str) -> str | None:
             candidate = match.group(1).strip()
             if candidate not in {"نوبت", "وقت", "بله", "خیر"}:
                 return candidate
+    cleaned = text.translate(ARABIC_TO_PERSIAN).strip()
+    cleaned = re.sub(r"^[،,.؟?!\s]+|[،,.؟?!\s]+$", "", cleaned)
+    cleaned = re.sub(r"^من\s+", "", cleaned)
+    cleaned = " ".join(cleaned.split())
+    if re.fullmatch(r"[آ-ی]+(?:\s+[آ-ی]+){1,3}", cleaned):
+        words = set(cleaned.split())
+        if not words.intersection(NON_NAME_WORDS):
+            return cleaned
     return None
 
 
@@ -158,8 +171,10 @@ def rule_based_analysis(text: str) -> AgentAnalysis:
 def apply_safety_overrides(text: str, analysis: AgentAnalysis) -> AgentAnalysis:
     urgent = any(word in text for word in EMERGENCY_WORDS)
     phone = extract_phone(text) or normalize_phone(analysis.phone_number or "")
+    name = extract_name(text) or analysis.patient_name
     payload = analysis.to_dict()
     payload["phone_number"] = phone
+    payload["patient_name"] = name
     if urgent:
         payload.update({
             "intent": None,

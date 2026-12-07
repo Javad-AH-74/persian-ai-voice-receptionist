@@ -45,6 +45,29 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(extract_name("اسمم سارا احمدی است"), "سارا احمدی")
         self.assertEqual(extract_name("رضا کریمی هستم، نوبت می‌خواستم"), "رضا کریمی")
 
+    def test_standalone_full_name_is_extracted(self):
+        self.assertEqual(extract_name("محمد جواد بارانی"), "محمد جواد بارانی")
+        self.assertEqual(extract_name("من علي كريمي"), "علی کریمی")
+        self.assertIsNone(extract_name("نوبت میخواهم"))
+
+    def test_programmatic_name_extraction_fills_missing_llm_name(self):
+        missing_name = AgentAnalysis(
+            intent=Intent.BOOK_APPOINTMENT,
+            patient_name=None,
+            phone_number=None,
+            requested_date=None,
+            requested_time=None,
+            confirmation=None,
+            needs_human=False,
+            urgent=False,
+            confidence=0.8,
+            assistant_reply="لطفاً نامتان را بفرمایید.",
+        )
+        turn = PersianReceptionistAgent(FakeOllama(analysis=missing_name)).handle(
+            "محمد جواد بارانی"
+        )
+        self.assertEqual(turn.analysis.patient_name, "محمد جواد بارانی")
+
     def test_ollama_error_uses_conservative_fallback(self):
         agent = PersianReceptionistAgent(FakeOllama(error=OllamaError("offline")))
         turn = agent.handle("برای نوبت تماس گرفتم")

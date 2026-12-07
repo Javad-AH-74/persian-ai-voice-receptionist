@@ -8,22 +8,19 @@ import json
 import sys
 from zoneinfo import ZoneInfo
 
-from .models import _json_ready
+from .models import Booking, _json_ready
+from .persian_calendar import (
+    format_persian_datetime,
+    parse_persian_date,
+    parse_persian_datetime,
+)
 from .repository import BookingConflict, PostgresRepository
+from src.tools.appointments import (
+    cancel_confirmed_appointment,
+    reschedule_confirmed_appointment,
+)
 from src.tools.booking import book_confirmed_appointment
 from src.tools.validation import normalize_iranian_mobile
-
-
-def _aware_datetime(value: str, timezone: ZoneInfo) -> datetime:
-    parsed = datetime.fromisoformat(value)
-    return parsed.replace(tzinfo=timezone) if parsed.tzinfo is None else parsed.astimezone(timezone)
-
-
-def _time(value: str) -> time:
-    try:
-        return time.fromisoformat(value)
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError("Time must use HH:MM format.") from exc
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -34,14 +31,24 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("migrate", help="Apply pending SQL migrations.")
 
     seed = commands.add_parser("seed", help="Create future appointment slots idempotently.")
-    seed.add_argument("--start-date", required=True, help="Gregorian date, YYYY-MM-DD.")
+    seed.add_argument(
+        "--start-date", required=True,
+        help="Persian (Jalali) date, YYYY-MM-DD; Persian digits are accepted.",
+    )
     seed.add_argument("--days", type=int, default=7)
-    seed.add_argument("--times", nargs="+", type=_time, default=[time(9), time(10), time(11)])
-    seed.add_argument("--duration", type=int, default=30)
+    seed.add_argument(
+        "--duration", type=int, default=120,
+        help="Slot length in minutes (minimum 120); slots run consecutively from 11:00 to 19:00.",
+    )
 
     available = commands.add_parser("availability", help="List free appointment slots.")
-    available.add_argument("--from-time", default=None, help="ISO datetime; default is now.")
-    available.add_argument("--until-time", help="Optional exclusive ISO datetime.")
+    available.add_argument(
+        "--from-time", default=None,
+        help="Persian datetime YYYY-MM-DDTHH:MM; default is now.",
+    )
+    available.add_argument(
+        "--until-time", help="Optional exclusive Persian datetime YYYY-MM-DDTHH:MM."
+    )
     available.add_argument("--limit", type=int, default=3)
 
     book = commands.add_parser("book", help="Atomically reserve a slot after confirmation.")
@@ -53,7 +60,50 @@ def _parser() -> argparse.ArgumentParser:
         "--confirm", action="store_true",
         help="Required: asserts the patient explicitly confirmed this exact slot.",
     )
+
+    cancel = commands.add_parser(
+        "cancel", help="Cancel a booked appointment after patient confirmation."
+    )
+    cancel.add_argument("--appointment-id", type=int, required=True)
+    cancel.add_argument("--phone", required=True)
+    cancel.add_argument("--confirm", action="store_true", help="Required confirmation.")
+
+    reschedule = commands.add_parser(
+        "reschedule", help="Move a booked appointment after patient confirmation."
+    )
+    reschedule.add_argument("--appointment-id", type=int, required=True)
+    reschedule.add_argument("--new-slot-id", type=int, required=True)
+    reschedule.add_argument("--phone", required=True)
+    reschedule.add_argument("--confirm", action="store_true", help="Required confirmation.")
     return parser
+
+
+def _display_booking(booking: Booking, timezone: ZoneInfo) -> dict[str, object]:
+    appointment = booking.appointment
+    patient = booking.patient
+    slot = booking.slot
+    cancelled_at = appointment.cancelled_at
+    return {
+        "appointment": {
+            **appointment.__dict__,
+            "confirmed_at": format_persian_datetime(
+                appointment.confirmed_at.astimezone(timezone)
+            ),
+            "cancelled_at": (
+                format_persian_datetime(cancelled_at.astimezone(timezone))
+                if cancelled_at else None
+            ),
+        },
+        "patient": {
+            **patient.__dict__,
+            "created_at": format_persian_datetime(patient.created_at.astimezone(timezone)),
+        },
+        "slot": {
+            **slot.__dict__,
+            "starts_at": format_persian_datetime(slot.starts_at.astimezone(timezone)),
+            "ends_at": format_persian_datetime(slot.ends_at.astimezone(timezone)),
+        },
+    }
 
 
 def main() -> int:
@@ -65,25 +115,34 @@ def main() -> int:
             applied = repository.migrate()
             print("Applied migrations:", *(applied or ["(database already current)"]), sep="\n- ")
         elif args.command == "seed":
-            if args.days <= 0 or not 1 <= args.duration <= 480:
-                raise ValueError("days must be positive and duration must be 1–480 minutes.")
-            first_day = datetime.fromisoformat(args.start_date).date()
+            if args.days <= 0 or not 120 <= args.duration <= 480:
+                raise ValueError("days must be positive and duration must be 120–480 minutes.")
+            first_day = parse_persian_date(args.start_date)
             slots = []
             for offset in range(args.days):
                 day = first_day + timedelta(days=offset)
-                for start_time in args.times:
-                    start = datetime.combine(day, start_time, timezone)
-                    slots.append((start, start + timedelta(minutes=args.duration)))
-            print(f"Inserted {repository.create_slots(slots)} new slot(s).")
+                cursor = datetime.combine(day, time(11), timezone)
+                closes_at = datetime.combine(day, time(19), timezone)
+                while cursor + timedelta(minutes=args.duration) <= closes_at:
+                    end = cursor + timedelta(minutes=args.duration)
+                    slots.append((cursor, end))
+                    cursor = end
+            print(f"Created or refreshed {repository.create_slots(slots)} slot(s).")
         elif args.command == "availability":
-            start = _aware_datetime(args.from_time, timezone) if args.from_time else datetime.now(timezone)
-            end = _aware_datetime(args.until_time, timezone) if args.until_time else None
+            start = (
+                parse_persian_datetime(args.from_time, timezone)
+                if args.from_time else datetime.now(timezone)
+            )
+            end = (
+                parse_persian_datetime(args.until_time, timezone)
+                if args.until_time else None
+            )
             slots = repository.available_slots(from_time=start, until_time=end, limit=args.limit)
             display_slots = [
                 {
                     "id": slot.id,
-                    "starts_at": slot.starts_at.astimezone(timezone),
-                    "ends_at": slot.ends_at.astimezone(timezone),
+                    "starts_at": format_persian_datetime(slot.starts_at.astimezone(timezone)),
+                    "ends_at": format_persian_datetime(slot.ends_at.astimezone(timezone)),
                     "status": slot.status,
                 }
                 for slot in slots
@@ -99,22 +158,24 @@ def main() -> int:
                 patient_confirmed=args.confirm,
                 notes=args.notes,
             )
-            display_booking = {
-                "appointment": {
-                    **booking.appointment.__dict__,
-                    "confirmed_at": booking.appointment.confirmed_at.astimezone(timezone),
-                },
-                "patient": {
-                    **booking.patient.__dict__,
-                    "created_at": booking.patient.created_at.astimezone(timezone),
-                },
-                "slot": {
-                    **booking.slot.__dict__,
-                    "starts_at": booking.slot.starts_at.astimezone(timezone),
-                    "ends_at": booking.slot.ends_at.astimezone(timezone),
-                },
-            }
-            print(json.dumps(_json_ready(display_booking), ensure_ascii=False, indent=2))
+            print(json.dumps(_json_ready(_display_booking(booking, timezone)), ensure_ascii=False, indent=2))
+        elif args.command == "cancel":
+            booking = cancel_confirmed_appointment(
+                repository,
+                appointment_id=args.appointment_id,
+                phone=args.phone,
+                patient_confirmed=args.confirm,
+            )
+            print(json.dumps(_json_ready(_display_booking(booking, timezone)), ensure_ascii=False, indent=2))
+        elif args.command == "reschedule":
+            booking = reschedule_confirmed_appointment(
+                repository,
+                appointment_id=args.appointment_id,
+                new_slot_id=args.new_slot_id,
+                phone=args.phone,
+                patient_confirmed=args.confirm,
+            )
+            print(json.dumps(_json_ready(_display_booking(booking, timezone)), ensure_ascii=False, indent=2))
         return 0
     except (BookingConflict, RuntimeError, ValueError) as exc:
         print(f"Day 4 database operation failed: {exc}", file=sys.stderr)
